@@ -41,6 +41,27 @@ Validation against Black-Scholes (200,000 simulations, antithetic + control vari
 
 ![Monte Carlo convergence](images/convergence_call.png)
 
+## American options: Longstaff-Schwartz
+
+`src/lsm.py` prices American options by least-squares Monte Carlo. At each exercise date $t_k$ (backwards from maturity) the continuation value $\mathbb{E}[e^{-r\Delta t}V_{t_{k+1}}\mid S_{t_k}]$ is estimated by regressing the discounted realised cash flows of the in-the-money paths on $1, S/K, (S/K)^2, (S/K)^3$. The regression only decides *whether* to exercise; the cash flow booked is the realised one, which avoids upward bias. Antithetic pairs are used, and the discounted European payoff (known mean from Black-Scholes) serves as a control variate, since it is highly correlated with the American payoff. Exercise at a finite set of dates and a suboptimal policy both bias the estimate *low*.
+
+American put, $K=40$, $r=6\%$, $\sigma=20\%$, 100,000 paths, $50T$ exercise dates, reference is a 2000-step CRR tree (`python -m src.lsm_study`):
+
+| $S_0$ | $T$ | CRR tree | LSM | SE | LSM + CV | SE |
+|---|---|---|---|---|---|---|
+| 36 | 1 | 4.4867 | 4.4751 | 0.0060 | 4.4768 | 0.0057 |
+| 36 | 2 | 4.8483 | 4.8289 | 0.0069 | 4.8303 | 0.0067 |
+| 40 | 1 | 2.3194 | 2.3051 | 0.0053 | 2.3029 | 0.0046 |
+| 40 | 2 | 2.8897 | 2.8863 | 0.0066 | 2.8835 | 0.0060 |
+| 44 | 1 | 1.1132 | 1.1118 | 0.0055 | 1.1073 | 0.0037 |
+| 44 | 2 | 1.6936 | 1.6891 | 0.0068 | 1.6853 | 0.0053 |
+
+LSM sits slightly below the tree throughout, as expected. The control variate helps where the option is mostly European-like (e.g. $S_0=44$, SE 0.0055 to 0.0037) and little where early exercise dominates. With a non-dividend stock the American call equals the European call (LSM 4.3965 vs Black-Scholes 4.3958), a sanity check in the test suite.
+
+The Bermudan price rises monotonically toward the American value as exercise dates are added (at-the-money, $T=1$, 200,000 paths; American reference 2.3194): 2 dates 2.1967, 4: 2.2523, 8: 2.2841, 16: 2.3019, 32: 2.3117, 64: 2.3127.
+
+![LSM exercise-date convergence](images/lsm_exercise_dates.png)
+
 ## Usage
 
 ```python
