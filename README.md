@@ -41,6 +41,26 @@ Validation against Black-Scholes (200,000 simulations, antithetic + control vari
 
 ![Monte Carlo convergence](images/convergence_call.png)
 
+## Quasi-Monte Carlo (scrambled Sobol' + Brownian bridge)
+
+Plain MC error decays like $N^{-1/2}$. Owen-scrambled Sobol' points are randomised low-discrepancy sequences: each scramble is an unbiased estimator, and the spread across independent scrambles gives a valid standard error, while smooth integrands converge close to $N^{-1}$ (`src/quasi_monte_carlo.py`).
+
+For a discretely monitored arithmetic Asian call with $m=32$ dates the integral has dimension 32, where Sobol' loses much of its edge. Building the path with a **Brownian bridge** (first $W_T$, then successive midpoints, using $W_{t_i}\mid W_{t_a},W_{t_b}\sim\mathcal N\!\big(\tfrac{(t_b-t_i)W_{t_a}+(t_i-t_a)W_{t_b}}{t_b-t_a},\tfrac{(t_i-t_a)(t_b-t_i)}{t_b-t_a}\big)$) puts most of the variance on the first coordinates and lowers the effective dimension. The path has the same distribution; only the mapping from uniforms changes.
+
+RMSE over 40 independent replications (`python -m src.qmc_study`; $S_0=K=100$, $T=1$, $r=5\%$, $\sigma=20\%$). The European reference is Black-Scholes (10.450584); the Asian has no closed form, so its reference is 5.910548 ± 0.000031 from 32 scrambled Sobol' runs of $2^{18}$ paths.
+
+| Case | Method | $N=2^{6}$ | $2^{10}$ | $2^{14}$ | $2^{16}$ |
+|---|---|---|---|---|---|
+| European call (d=1) | Plain MC | 2.21e+00 | 4.46e-01 | 1.19e-01 | 4.83e-02 |
+| European call (d=1) | Sobol' | 1.49e-01 | 8.48e-03 | 6.22e-04 | 1.62e-04 |
+| Asian call (d=32) | Plain MC | 9.98e-01 | 2.57e-01 | 6.03e-02 | 2.93e-02 |
+| Asian call (d=32) | Sobol' (incremental) | 3.99e-01 | 4.92e-02 | 7.65e-03 | 3.24e-03 |
+| Asian call (d=32) | Sobol' + Brownian bridge | 1.50e-01 | 9.75e-03 | 1.54e-03 | 5.27e-04 |
+
+At $2^{16}$ paths, Sobol' cuts the European RMSE by about 300x versus plain MC. For the Asian option, incremental construction gains about 9x and the Brownian bridge about 56x, so the construction order matters as much as the sequence itself.
+
+![QMC RMSE](images/qmc_rmse.png)
+
 ## Usage
 
 ```python
